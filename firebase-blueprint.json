@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "Customer": {
+      "title": "Customer",
+      "description": "A customer in the Mandi Khata system.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the customer."
+        },
+        "balance": {
+          "type": "number",
+          "description": "The current balance of the customer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the customer was added."
+        }
+      },
+      "required": ["name", "balance", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A transaction record for a customer.",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "number",
+          "description": "The transaction amount."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["gave", "received"],
+          "description": "Type of transaction: gave (دیا) or received (لیا)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note for the transaction."
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date of the transaction."
+        }
+      },
+      "required": ["amount", "type", "date"]
+    }
+  },
+  "firestore": {
+    "users/{userId}/customers": {
+      "schema": "Customer",
+      "description": "Collection of customers for a specific user."
+    },
+    "users/{userId}/customers/{customerId}/transactions": {
+      "schema": "Transaction",
+      "description": "Collection of transactions for a specific customer."
+    }
+  }
+}

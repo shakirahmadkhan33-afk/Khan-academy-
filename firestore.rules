@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users/{userId}/customers
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - balance: number (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: users/{userId}/customers/{customerId}/transactions
+    // Fields:
+    //   - amount: number (required)
+    //   - type: string (required, 'gave' or 'received')
+    //   - note: string (optional)
+    //   - date: timestamp (required)
+    //
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "shakirahmadkhan7455@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['name', 'balance', 'createdAt']) &&
+             data.keys().hasOnly(['name', 'balance', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.balance is number &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['amount', 'type', 'date']) &&
+             data.keys().hasOnly(['amount', 'type', 'note', 'date']) &&
+             data.amount is number && data.amount >= 0 &&
+             data.type in ['gave', 'received'] &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+             data.date is timestamp;
+    }
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId) || isAdmin();
+
+      match /customers/{customerId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidCustomer(request.resource.data);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidCustomer(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+
+        match /transactions/{transactionId} {
+          allow read: if isOwner(userId) || isAdmin();
+          allow create: if isOwner(userId) && isValidTransaction(request.resource.data);
+          allow update: if (isOwner(userId) || isAdmin()) && isValidTransaction(request.resource.data);
+          allow delete: if isOwner(userId) || isAdmin();
+        }
+      }
+    }
+  }
+}
